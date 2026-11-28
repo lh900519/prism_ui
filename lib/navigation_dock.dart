@@ -508,10 +508,31 @@ class _DockSurface extends StatelessWidget {
   return size;
 }
 
-class NavigationDockDestination {
-  const NavigationDockDestination({required this.glyph, required this.label});
+typedef NavigationDockIconBuilder =
+    Widget Function(
+      BuildContext context,
+      Color color,
+      double size,
+      bool inLens,
+    );
 
-  final Glyph glyph;
+class NavigationDockDestination {
+  const NavigationDockDestination({
+    this.glyph,
+    this.icon,
+    this.activeIcon,
+    this.iconBuilder,
+    this.badgeCount,
+    this.showBadge = false,
+    required this.label,
+  }) : assert(glyph != null || icon != null || iconBuilder != null);
+
+  final Glyph? glyph;
+  final IconData? icon;
+  final IconData? activeIcon;
+  final NavigationDockIconBuilder? iconBuilder;
+  final int? badgeCount;
+  final bool showBadge;
   final String label;
 }
 
@@ -521,11 +542,29 @@ class NavigationDock extends StatelessWidget {
     required this.destinations,
     required this.selectedIndex,
     required this.onSelected,
+    this.barHeight,
+    this.horizontalMargin,
+    this.bottomMargin,
+    this.selectedColor,
+    this.unselectedColor,
+    this.iconSize,
+    this.labelStyle,
+    this.glassStyle,
+    this.trailingAction,
   });
 
   final List<NavigationDockDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final double? barHeight;
+  final double? horizontalMargin;
+  final double? bottomMargin;
+  final Color? selectedColor;
+  final Color? unselectedColor;
+  final double? iconSize;
+  final TextStyle? labelStyle;
+  final LiquidGlassStyle? glassStyle;
+  final Widget? trailingAction;
 
   static double heightOf(BuildContext context) {
     return _barHeight +
@@ -559,14 +598,11 @@ class NavigationDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = heightOf(context);
+    final height = barHeight ?? heightOf(context);
+    final sideMargin = horizontalMargin ?? _edgeMargin;
+    final bottom = bottomMargin ?? _bottomMarginOf(context);
     final dock = Padding(
-      padding: EdgeInsets.fromLTRB(
-        _edgeMargin,
-        _shadowRoom,
-        _edgeMargin,
-        _bottomMarginOf(context),
-      ),
+      padding: EdgeInsets.fromLTRB(sideMargin, _shadowRoom, sideMargin, bottom),
       child: _HitSlop(
         child: SizedBox(
           height: height,
@@ -579,7 +615,7 @@ class NavigationDock extends StatelessWidget {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       maxWidth: destinations.length >= _fullWidthCount
-                          ? _widestPhone - _edgeMargin * 2
+                          ? _widestPhone - sideMargin * 2
                           : destinations.length * _maxItemExtent +
                                 _barPadding * 4,
                     ),
@@ -587,10 +623,19 @@ class NavigationDock extends StatelessWidget {
                       destinations: destinations,
                       selectedIndex: selectedIndex,
                       onSelected: onSelected,
+                      selectedColor: selectedColor,
+                      unselectedColor: unselectedColor,
+                      iconSize: iconSize,
+                      labelStyle: labelStyle,
+                      glassStyle: glassStyle,
                     ),
                   ),
                 ),
               ),
+              if (trailingAction case final action?) ...[
+                const SizedBox(width: 12),
+                action,
+              ],
             ],
           ),
         ),
@@ -600,7 +645,7 @@ class NavigationDock extends StatelessWidget {
     // own keeps that to the dock (.agents/architecture.md, Rebuild Scopes).
     return SizedBox(
       width: double.infinity,
-      height: _shadowRoom + height + _bottomMarginOf(context),
+      height: _shadowRoom + height + bottom,
       child: RepaintBoundary(child: LayoutBuilder(builder: (_, _) => dock)),
     );
   }
@@ -1101,11 +1146,21 @@ class FloatingNavigationBar extends StatefulWidget {
     required this.destinations,
     required this.selectedIndex,
     required this.onSelected,
+    this.selectedColor,
+    this.unselectedColor,
+    this.iconSize,
+    this.labelStyle,
+    this.glassStyle,
   });
 
   final List<NavigationDockDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final Color? selectedColor;
+  final Color? unselectedColor;
+  final double? iconSize;
+  final TextStyle? labelStyle;
+  final LiquidGlassStyle? glassStyle;
 
   @override
   State<FloatingNavigationBar> createState() => _FloatingNavigationBarState();
@@ -1509,12 +1564,15 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
-    final labelStyle = AppTextStyle.custom(
-      context,
-      size: _labelSize,
-      leading: _labelLeading,
-      weight: FontWeight.w500,
-    );
+    final labelStyle =
+        widget.labelStyle ??
+        AppTextStyle.custom(
+          context,
+          size: _labelSize,
+          leading: _labelLeading,
+          weight: FontWeight.w500,
+        );
+    final baseLabelSize = labelStyle.fontSize ?? _labelSize;
     final labels = _measureLabels(labelStyle);
     final lineHeight = labels.fold(
       0.0,
@@ -1525,7 +1583,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
         LiquidGlassScope.qualityOf(context) == LiquidGlassQuality.ultra;
     final bar = _DockSurface(
       glass: glass,
-      style: LiquidGlassStyle.pill(colorScheme),
+      style: widget.glassStyle ?? LiquidGlassStyle.pill(colorScheme),
       glow: _touchGlow,
       child: Surface(
         color: glass
@@ -1566,7 +1624,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                     }
                     labelScale = math.max(
                       labelScale,
-                      _minLabelSize / _labelSize,
+                      _minLabelSize / baseLabelSize,
                     );
                     Rect lensRect() => layout.lensRect(
                       position: _lens.value,
@@ -1592,8 +1650,11 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                                 jelly: _jelly,
                                 parallax: _parallax[index],
                                 lift: _lift,
+                                selectedColor: widget.selectedColor,
+                                unselectedColor: widget.unselectedColor,
+                                iconSize: widget.iconSize,
                                 labelStyle: labelStyle.copyWith(
-                                  fontSize: _labelSize * labelScale,
+                                  fontSize: baseLabelSize * labelScale,
                                 ),
                                 labelHeight: lineHeight,
                                 labelOverflows:
@@ -1886,6 +1947,9 @@ class _FloatingBarItem extends StatefulWidget {
     required this.jelly,
     required this.parallax,
     required this.lift,
+    this.selectedColor,
+    this.unselectedColor,
+    this.iconSize,
     required this.labelStyle,
     required this.labelHeight,
     required this.labelOverflows,
@@ -1904,6 +1968,9 @@ class _FloatingBarItem extends StatefulWidget {
   final ValueListenable<double> jelly;
   final ValueListenable<double> parallax;
   final ValueListenable<double> lift;
+  final Color? selectedColor;
+  final Color? unselectedColor;
+  final double? iconSize;
   final TextStyle? labelStyle;
   final double labelHeight;
   final bool labelOverflows;
@@ -1927,9 +1994,11 @@ class _FloatingBarItemState extends State<_FloatingBarItem> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
-    final color = colorScheme.onSurfaceVariant;
-    var tint = colorScheme.primary;
-    if (widget.part == _LensPart.inside &&
+    final color = widget.unselectedColor ?? colorScheme.onSurfaceVariant;
+    var tint = widget.selectedColor ?? colorScheme.primary;
+    final effectiveIconSize = widget.iconSize ?? _iconSize;
+    final inLens = widget.part == _LensPart.inside;
+    if (inLens &&
         LiquidGlassScope.qualityOf(context) == LiquidGlassQuality.standard) {
       // Without a pane of its own the copy takes the light that one adds.
       final brightness = LiquidGlassStyle.lensContent(colorScheme).brightness;
@@ -1938,6 +2007,37 @@ class _FloatingBarItemState extends State<_FloatingBarItem> {
         red: math.min(tint.r * brightness, 1),
         green: math.min(tint.g * brightness, 1),
         blue: math.min(tint.b * brightness, 1),
+      );
+    }
+    Widget iconWidget;
+    if (widget.destination.iconBuilder case final builder?) {
+      iconWidget = builder(context, color, effectiveIconSize, inLens);
+    } else if (widget.destination.glyph case final glyph?) {
+      iconWidget = GlyphIcon(
+        glyph,
+        size: effectiveIconSize,
+        color: color,
+        fill: 1,
+      );
+    } else {
+      final iconData =
+          (inLens ? widget.destination.activeIcon : null) ??
+          widget.destination.icon!;
+      iconWidget = Icon(iconData, size: effectiveIconSize, color: color);
+    }
+    final badgeCount = widget.destination.badgeCount;
+    final hasCount = badgeCount != null && badgeCount > 0;
+    if (hasCount || widget.destination.showBadge) {
+      iconWidget = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          iconWidget,
+          Positioned(
+            top: hasCount ? -4 : -1,
+            right: hasCount ? -8 : -2,
+            child: _DockBadge(count: hasCount ? badgeCount : null),
+          ),
+        ],
       );
     }
     final content = _LensTint(
@@ -1960,12 +2060,7 @@ class _FloatingBarItemState extends State<_FloatingBarItem> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            GlyphIcon(
-              widget.destination.glyph,
-              size: _iconSize,
-              color: color,
-              fill: 1,
-            ),
+            iconWidget,
             const SizedBox(height: _labelGap),
             SizedBox(
               height: widget.labelHeight,
@@ -2402,6 +2497,45 @@ class _FilledBoundary extends StatelessWidget {
         child: child!,
       ),
       child: boundary,
+    );
+  }
+}
+
+class _DockBadge extends StatelessWidget {
+  const _DockBadge({this.count});
+
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    if (count == null) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.error,
+          shape: BoxShape.circle,
+        ),
+        child: const SizedBox.square(dimension: 7),
+      );
+    }
+    final text = count! > 99 ? '99+' : '$count';
+    return Container(
+      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: ShapeDecoration(
+        color: colorScheme.error,
+        shape: AppShape.full,
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          height: 1.1,
+        ),
+      ),
     );
   }
 }
