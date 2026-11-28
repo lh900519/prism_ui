@@ -193,7 +193,7 @@ mixin RouteSettledMixin<T extends StatefulWidget> on State<T> {
 class ArrivalCacheExtentBuilder extends StatefulWidget {
   const ArrivalCacheExtentBuilder({super.key, required this.builder});
 
-  final Widget Function(ScrollCacheExtent? cacheExtent) builder;
+  final Widget Function(double? cacheExtent) builder;
 
   @override
   State<ArrivalCacheExtentBuilder> createState() =>
@@ -208,16 +208,12 @@ class _ArrivalCacheExtentBuilderState extends State<ArrivalCacheExtentBuilder>
 
 /// A list's cache extent: none until its route settles, then widened by steps.
 mixin ArrivalCacheExtentMixin<T extends StatefulWidget> on State<T> {
-  static const _steps = <ScrollCacheExtent?>[
-    ScrollCacheExtent.pixels(0),
-    ScrollCacheExtent.pixels(120),
-    null,
-  ];
+  static const _steps = <double?>[0, 120, null];
 
   var _widenScheduled = false;
   var _step = 0;
 
-  ScrollCacheExtent? get arrivalCacheExtent => _steps[_step];
+  double? get arrivalCacheExtent => _steps[_step];
 
   @override
   void didChangeDependencies() {

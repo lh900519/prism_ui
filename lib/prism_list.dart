@@ -120,7 +120,7 @@ class PrismListView extends BoxScrollView {
     super.physics,
     super.shrinkWrap,
     super.padding,
-    super.scrollCacheExtent,
+    super.cacheExtent,
     super.keyboardDismissBehavior,
     super.clipBehavior,
     required this.itemCount,
@@ -198,7 +198,7 @@ class PrismReorderableListView extends StatelessWidget {
   final double estimatedItemExtent;
   final ScrollController? controller;
   final EdgeInsetsGeometry? padding;
-  final ScrollCacheExtent? scrollCacheExtent;
+  final double? cacheExtent;
 
   const PrismReorderableListView({
     super.key,
@@ -212,7 +212,7 @@ class PrismReorderableListView extends StatelessWidget {
     this.estimatedItemExtent = SliverPrismList.defaultEstimatedItemExtent,
     this.controller,
     this.padding,
-    this.scrollCacheExtent,
+    this.cacheExtent,
   });
 
   @override
@@ -221,7 +221,7 @@ class PrismReorderableListView extends StatelessWidget {
     final footer = this.footer;
     return CustomScrollView(
       controller: controller,
-      scrollCacheExtent: scrollCacheExtent,
+      cacheExtent: cacheExtent,
       slivers: [
         SliverPadding(
           padding: padding ?? EdgeInsets.zero,
