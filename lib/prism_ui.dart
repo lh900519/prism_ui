@@ -4,6 +4,7 @@ export 'app.dart';
 export 'animated_visibility.dart';
 export 'banner.dart';
 export 'bar_item_presence.dart';
+export 'bridge.dart';
 export 'builder.dart';
 export 'button.dart';
 export 'card.dart';

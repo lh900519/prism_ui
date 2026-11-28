@@ -18,25 +18,28 @@ class ViewScope extends InheritedModel<ViewScopeAspect> {
   /// Caption controls the window draws over a page's top trailing corner.
   final Size windowControls;
 
-  static ViewScope _of(BuildContext context, ViewScopeAspect aspect) {
-    final scope = InheritedModel.inheritFrom<ViewScope>(
-      context,
-      aspect: aspect,
-    );
-    assert(scope != null, 'No ViewScope found above $context.');
-    return scope!;
-  }
+  static const double _mobileBreakpoint = 600;
+
+  static ViewScope? _maybeOf(BuildContext context, ViewScopeAspect aspect) =>
+      InheritedModel.inheritFrom<ViewScope>(context, aspect: aspect);
 
   static Size sizeOf(BuildContext context) =>
-      _of(context, ViewScopeAspect.size).size;
+      _maybeOf(context, ViewScopeAspect.size)?.size ??
+      MediaQuery.sizeOf(context);
 
   static bool isMobileOf(BuildContext context, {bool listen = true}) {
     if (listen) {
-      return _of(context, ViewScopeAspect.isMobile).isMobile;
+      return _maybeOf(context, ViewScopeAspect.isMobile)?.isMobile ??
+          MediaQuery.sizeOf(context).width < _mobileBreakpoint;
     }
     final scope = context.getInheritedWidgetOfExactType<ViewScope>();
-    assert(scope != null, 'No ViewScope found above $context.');
-    return scope!.isMobile;
+    if (scope != null) {
+      return scope.isMobile;
+    }
+    final size =
+        context.getInheritedWidgetOfExactType<MediaQuery>()?.data.size ??
+        Size.zero;
+    return size.width < _mobileBreakpoint;
   }
 
   static ListInsets? listInsetsOf(BuildContext context) =>
@@ -48,7 +51,8 @@ class ViewScope extends InheritedModel<ViewScopeAspect> {
   ListInsets get listInsets => ListInsets.forWidth(size.width);
 
   static Size windowControlsOf(BuildContext context) =>
-      _of(context, ViewScopeAspect.windowControls).windowControls;
+      _maybeOf(context, ViewScopeAspect.windowControls)?.windowControls ??
+      Size.zero;
 
   @override
   bool updateShouldNotify(ViewScope oldWidget) =>
