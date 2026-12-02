@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ImageFilter, lerpDouble;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -1773,19 +1773,46 @@ class _Lens extends StatelessWidget {
   final Rect rect;
   final double lift;
 
-  /// On glass the lens rests as a platter in the secondary hue, sunk in dark
-  /// mode as iOS's tab bar marks its selection, and clears as it lifts into
-  /// the [_GlassLens].
+  /// On glass the lens rests as a frosted translucent platter in the secondary
+  /// hue, and clears as it lifts into the [_GlassLens].
   final bool glass;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
+    final dark = colorScheme.brightness == Brightness.dark;
     final lifted = lift.clamp(0.0, 1.0);
-    final tone = colorScheme.brightness == Brightness.dark ? 4.0 : 90.0;
+    final rest = 1 - lifted;
+    final tone = dark ? 14.0 : 84.0;
     final secondary = Hct.fromInt(colorScheme.secondary.toARGB32());
     final hct = Hct.from(secondary.hue, secondary.chroma, tone);
-    final platter = Color(hct.toInt()).withValues(alpha: 0.85);
+    final platter = Color(
+      hct.toInt(),
+    ).withValues(alpha: (dark ? 0.56 : 0.48) * rest);
+
+    if (!glass) {
+      return PositionedDirectional(
+        start: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: Color.alphaBlend(
+              colorScheme.onSurface.withValues(alpha: 0.08 * lifted),
+              SurfaceLevel.floatingOf(colorScheme).next.colorOf(colorScheme),
+            ),
+            shape: AppShape.full,
+          ),
+        ),
+      );
+    }
+
+    final blurSigma = 12.0 * rest;
+    final rimColor = dark
+        ? const Color(0xFFFFFFFF).withValues(alpha: 0.14 * rest)
+        : const Color(0xFFFFFFFF).withValues(alpha: 0.65 * rest);
+
     return PositionedDirectional(
       start: rect.left,
       top: rect.top,
@@ -1793,15 +1820,30 @@ class _Lens extends StatelessWidget {
       height: rect.height,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: glass
-              ? platter.withValues(alpha: platter.a * (1 - lifted))
-              : Color.alphaBlend(
-                  colorScheme.onSurface.withValues(alpha: 0.08 * lifted),
-                  SurfaceLevel.floatingOf(
-                    colorScheme,
-                  ).next.colorOf(colorScheme),
-                ),
           shape: AppShape.full,
+          shadows: [
+            BoxShadow(
+              color: colorScheme.shadow.withValues(
+                alpha: (dark ? 0.18 : 0.05) * rest,
+              ),
+              blurRadius: 6,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: ClipPath(
+          clipper: const ShapeBorderClipper(shape: AppShape.full),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: platter,
+                shape: StadiumBorder(
+                  side: BorderSide(color: rimColor, width: 0.8),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
